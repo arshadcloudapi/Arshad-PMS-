@@ -1,0 +1,6 @@
+{
+  "name": "Arshad Admin",
+  "description": "Master Admin Dashboard for managing SANAM AI Android app updates, APK releases, features, and users.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

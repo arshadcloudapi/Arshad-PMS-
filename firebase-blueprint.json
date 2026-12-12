@@ -1,0 +1,148 @@
+{
+  "entities": {
+    "AdminMember": {
+      "title": "AdminMember",
+      "description": "Authorized administrator account and RBAC role assignment for ARSHAD ADMIN PANEL.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Firebase Auth UID of the administrator" },
+        "email": { "type": "string", "description": "Verified administrator email address" },
+        "displayName": { "type": "string", "description": "Display name of the administrator" },
+        "role": { "type": "string", "enum": ["MASTER_ADMIN", "RELEASE_MANAGER", "VIEWER"], "description": "RBAC role" },
+        "active": { "type": "boolean", "description": "Whether admin privileges are active" },
+        "addedByUid": { "type": "string", "description": "UID of the master admin who granted access" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["uid", "email", "displayName", "role", "active", "addedByUid", "createdAt", "updatedAt"]
+    },
+    "SanamFeatureConfig": {
+      "title": "SanamFeatureConfig",
+      "description": "Remote feature toggles, Gemini AI configuration, announcements, and baseline metrics for SANAM AI.",
+      "type": "object",
+      "properties": {
+        "aiChatEnabled": { "type": "boolean" },
+        "voiceAssistantEnabled": { "type": "boolean" },
+        "aiGirlInterfaceEnabled": { "type": "boolean" },
+        "aiRobotInterfaceEnabled": { "type": "boolean" },
+        "preferredInterfaceMode": { "type": "string", "enum": ["AI_GIRL", "AI_ROBOT", "DUAL"] },
+        "whatsappIntegrationEnabled": { "type": "boolean" },
+        "whatsappSupportNumber": { "type": "string" },
+        "geminiModel": { "type": "string", "enum": ["gemini-4-hydrogen", "gemini-3.5-flash-lite", "gemini-3.8-flash"] },
+        "geminiThinkingLevel": { "type": "string", "enum": ["LOW", "MINIMAL", "MEDIUM"] },
+        "geminiMaxTokens": { "type": "integer" },
+        "geminiSystemPrompt": { "type": "string" },
+        "announcementActive": { "type": "boolean" },
+        "announcementTitle": { "type": "string" },
+        "announcementBody": { "type": "string" },
+        "currentBaselineVersionName": { "type": "string" },
+        "currentBaselineVersionCode": { "type": "integer" },
+        "totalDownloads": { "type": "integer" },
+        "ownerUid": { "type": "string" },
+        "updatedByUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "aiChatEnabled", "voiceAssistantEnabled", "aiGirlInterfaceEnabled",
+        "aiRobotInterfaceEnabled", "preferredInterfaceMode", "whatsappIntegrationEnabled",
+        "whatsappSupportNumber", "geminiModel", "geminiThinkingLevel", "geminiMaxTokens",
+        "geminiSystemPrompt", "announcementActive", "announcementTitle", "announcementBody",
+        "currentBaselineVersionName", "currentBaselineVersionCode", "totalDownloads",
+        "ownerUid", "updatedByUid", "createdAt", "updatedAt"
+      ]
+    },
+    "AppRelease": {
+      "title": "AppRelease",
+      "description": "SANAM AI APK release metadata, SHA-256 integrity hash, rollout type, and rollback tracking.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string" },
+        "applicationId": { "type": "string" },
+        "versionName": { "type": "string" },
+        "versionCode": { "type": "integer" },
+        "updateTitle": { "type": "string" },
+        "releaseNotes": { "type": "string" },
+        "updateType": { "type": "string", "enum": ["OPTIONAL", "MANDATORY"] },
+        "status": { "type": "string", "enum": ["DRAFT", "PUBLISHED", "ROLLED_BACK"] },
+        "apkFileName": { "type": "string" },
+        "apkSizeBytes": { "type": "integer" },
+        "sha256Checksum": { "type": "string" },
+        "downloadUrl": { "type": "string" },
+        "downloadCount": { "type": "integer" },
+        "rollbackReason": { "type": "string" },
+        "rollbackTargetVersion": { "type": "string" },
+        "publishedByLabel": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerUid", "applicationId", "versionName", "versionCode", "updateTitle",
+        "releaseNotes", "updateType", "status", "apkFileName", "apkSizeBytes",
+        "sha256Checksum", "downloadUrl", "downloadCount", "rollbackReason",
+        "rollbackTargetVersion", "publishedByLabel", "createdAt", "updatedAt"
+      ]
+    },
+    "SanamUserRecord": {
+      "title": "SanamUserRecord",
+      "description": "Registered SANAM AI Android client user record and status.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string" },
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "email": { "type": "string" },
+        "status": { "type": "string", "enum": ["ACTIVE", "SUSPENDED", "BETA"] },
+        "appVersionName": { "type": "string" },
+        "appVersionCode": { "type": "integer" },
+        "deviceModel": { "type": "string" },
+        "activeNow": { "type": "boolean" },
+        "lastActiveAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerUid", "userId", "displayName", "email", "status",
+        "appVersionName", "appVersionCode", "deviceModel", "activeNow",
+        "lastActiveAt", "createdAt", "updatedAt"
+      ]
+    },
+    "AdminActivityLog": {
+      "title": "AdminActivityLog",
+      "description": "Immutable security and governance audit trail for administrative actions.",
+      "type": "object",
+      "properties": {
+        "actorUid": { "type": "string" },
+        "actorEmail": { "type": "string" },
+        "action": { "type": "string" },
+        "target": { "type": "string" },
+        "details": { "type": "string" },
+        "severity": { "type": "string", "enum": ["INFO", "WARNING", "CRITICAL"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["actorUid", "actorEmail", "action", "target", "details", "severity", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminMember" },
+      "description": "Administrator role assignments"
+    },
+    "/config/{configId}": {
+      "schema": { "$ref": "#/entities/SanamFeatureConfig" },
+      "description": "SANAM AI remote feature configuration document (sanam_features)"
+    },
+    "/releases/{releaseId}": {
+      "schema": { "$ref": "#/entities/AppRelease" },
+      "description": "SANAM AI APK release catalog and update history"
+    },
+    "/sanamUsers/{sanamUserId}": {
+      "schema": { "$ref": "#/entities/SanamUserRecord" },
+      "description": "Registered SANAM AI application users"
+    },
+    "/adminLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AdminActivityLog" },
+      "description": "Immutable admin audit logs"
+    }
+  }
+}

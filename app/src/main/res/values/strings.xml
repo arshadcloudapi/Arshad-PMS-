@@ -1,0 +1,13 @@
+<resources>
+    <string name="app_name">Arshad Admin</string>
+    <string name="dashboard_title">ARSHAD ADMIN PANEL</string>
+    <string name="managed_app_name">SANAM AI</string>
+    <string name="sign_in_google">Sign in with Google</string>
+    <string name="sign_out_label">Sign out</string>
+    <string name="nav_dashboard">Dashboard</string>
+    <string name="nav_updates">Updates</string>
+    <string name="nav_features">Features</string>
+    <string name="nav_users">Users</string>
+    <string name="nav_sanam_preview">SANAM AI</string>
+    <string name="security_center_title">Security &amp; Audit Logs</string>
+</resources>

@@ -1,0 +1,315 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny all unmatched paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL PRIMITIVES ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isSignedIn() { return request.auth != null; }
+
+    function isBootstrapMasterAdmin() {
+      return isSignedIn() &&
+             request.auth.token.email_verified == true &&
+             request.auth.token.email == 'arshadalibaker@gmail.com';
+    }
+
+    function isActiveAdmin() {
+      return isBootstrapMasterAdmin() || (
+        isSignedIn() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.active == true &&
+        get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.role in ['MASTER_ADMIN', 'RELEASE_MANAGER']
+      );
+    }
+
+    function isMasterAdmin() {
+      return isBootstrapMasterAdmin() || (
+        isSignedIn() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.active == true &&
+        get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.role == 'MASTER_ADMIN'
+      );
+    }
+
+    // 1. /admins/{adminUid}
+    match /admins/{adminUid} {
+      function isValidAdminMember(data) {
+        return data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+               data.email is string && data.email.size() >= 3 && data.email.size() <= 120 &&
+               data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+               data.role in ['MASTER_ADMIN', 'RELEASE_MANAGER', 'VIEWER'] &&
+               data.active is bool &&
+               data.addedByUid is string && data.addedByUid.size() >= 1 && data.addedByUid.size() <= 128 &&
+               data.createdAt is timestamp && data.createdAt <= request.time &&
+               data.updatedAt is timestamp && data.updatedAt <= request.time;
+      }
+
+      allow get: if isSignedIn() && isValidId(adminUid) && (request.auth.uid == adminUid || isMasterAdmin());
+      allow list: if isSignedIn() && (isBootstrapMasterAdmin() || resource.data.uid == request.auth.uid || resource.data.addedByUid == request.auth.uid);
+
+      allow create: if isSignedIn() &&
+                       isValidId(adminUid) &&
+                       incoming().keys().hasAll(['uid', 'email', 'displayName', 'role', 'active', 'addedByUid', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['uid', 'email', 'displayName', 'role', 'active', 'addedByUid', 'createdAt', 'updatedAt']) &&
+                       isValidAdminMember(incoming()) &&
+                       incoming().uid == adminUid &&
+                       isMasterAdmin();
+
+      allow update: if isSignedIn() &&
+                       isValidId(adminUid) &&
+                       isValidAdminMember(incoming()) &&
+                       incoming().uid == existing().uid &&
+                       incoming().createdAt == existing().createdAt &&
+                       isMasterAdmin() &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['email', 'displayName', 'role', 'active', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(adminUid) && isMasterAdmin() && adminUid != request.auth.uid;
+    }
+
+    // 2. /config/{configId} (single document: sanam_features)
+    match /config/{configId} {
+      function isValidSanamFeatureConfig(data) {
+        return data.aiChatEnabled is bool &&
+               data.voiceAssistantEnabled is bool &&
+               data.aiGirlInterfaceEnabled is bool &&
+               data.aiRobotInterfaceEnabled is bool &&
+               data.preferredInterfaceMode in ['AI_GIRL', 'AI_ROBOT', 'DUAL'] &&
+               data.whatsappIntegrationEnabled is bool &&
+               data.whatsappSupportNumber is string && data.whatsappSupportNumber.size() <= 32 &&
+               data.geminiModel in ['gemini-4-hydrogen', 'gemini-3.5-flash-lite', 'gemini-3.8-flash'] &&
+               data.geminiThinkingLevel in ['LOW', 'MINIMAL', 'MEDIUM'] &&
+               data.geminiMaxTokens is int && data.geminiMaxTokens >= 256 && data.geminiMaxTokens <= 8192 &&
+               data.geminiSystemPrompt is string && data.geminiSystemPrompt.size() <= 500 &&
+               data.announcementActive is bool &&
+               data.announcementTitle is string && data.announcementTitle.size() <= 100 &&
+               data.announcementBody is string && data.announcementBody.size() <= 500 &&
+               data.currentBaselineVersionName is string && data.currentBaselineVersionName.size() >= 1 && data.currentBaselineVersionName.size() <= 32 &&
+               data.currentBaselineVersionCode is int && data.currentBaselineVersionCode >= 1 && data.currentBaselineVersionCode <= 1000000 &&
+               data.totalDownloads is int && data.totalDownloads >= 0 && data.totalDownloads <= 100000000 &&
+               data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
+               data.updatedByUid is string && data.updatedByUid.size() >= 1 && data.updatedByUid.size() <= 128 &&
+               data.createdAt is timestamp && data.createdAt <= request.time &&
+               data.updatedAt is timestamp && data.updatedAt <= request.time;
+      }
+
+      allow get: if isSignedIn() && configId == 'sanam_features';
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+                       configId == 'sanam_features' &&
+                       incoming().keys().hasAll([
+                         'aiChatEnabled', 'voiceAssistantEnabled', 'aiGirlInterfaceEnabled',
+                         'aiRobotInterfaceEnabled', 'preferredInterfaceMode', 'whatsappIntegrationEnabled',
+                         'whatsappSupportNumber', 'geminiModel', 'geminiThinkingLevel', 'geminiMaxTokens',
+                         'geminiSystemPrompt', 'announcementActive', 'announcementTitle', 'announcementBody',
+                         'currentBaselineVersionName', 'currentBaselineVersionCode', 'totalDownloads',
+                         'ownerUid', 'updatedByUid', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'aiChatEnabled', 'voiceAssistantEnabled', 'aiGirlInterfaceEnabled',
+                         'aiRobotInterfaceEnabled', 'preferredInterfaceMode', 'whatsappIntegrationEnabled',
+                         'whatsappSupportNumber', 'geminiModel', 'geminiThinkingLevel', 'geminiMaxTokens',
+                         'geminiSystemPrompt', 'announcementActive', 'announcementTitle', 'announcementBody',
+                         'currentBaselineVersionName', 'currentBaselineVersionCode', 'totalDownloads',
+                         'ownerUid', 'updatedByUid', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidSanamFeatureConfig(incoming()) &&
+                       incoming().updatedByUid == request.auth.uid &&
+                       isActiveAdmin();
+
+      allow update: if isSignedIn() &&
+                       configId == 'sanam_features' &&
+                       isValidSanamFeatureConfig(incoming()) &&
+                       incoming().ownerUid == existing().ownerUid &&
+                       incoming().createdAt == existing().createdAt && (
+                         (
+                           isActiveAdmin() &&
+                           incoming().updatedByUid == request.auth.uid &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'aiChatEnabled', 'voiceAssistantEnabled', 'aiGirlInterfaceEnabled',
+                             'aiRobotInterfaceEnabled', 'preferredInterfaceMode', 'whatsappIntegrationEnabled',
+                             'whatsappSupportNumber', 'geminiModel', 'geminiThinkingLevel', 'geminiMaxTokens',
+                             'geminiSystemPrompt', 'announcementActive', 'announcementTitle', 'announcementBody',
+                             'currentBaselineVersionName', 'currentBaselineVersionCode', 'totalDownloads',
+                             'updatedByUid', 'updatedAt'
+                           ])
+                         ) || (
+                           incoming().totalDownloads == existing().totalDownloads + 1 &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['totalDownloads', 'updatedAt'])
+                         )
+                       );
+
+      allow delete: if false;
+    }
+
+    // 3. /releases/{releaseId}
+    match /releases/{releaseId} {
+      function isValidAppRelease(data) {
+        return data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
+               data.applicationId is string && data.applicationId.size() >= 3 && data.applicationId.size() <= 120 &&
+               data.versionName is string && data.versionName.size() >= 1 && data.versionName.size() <= 32 &&
+               data.versionCode is int && data.versionCode >= 1 && data.versionCode <= 1000000 &&
+               data.updateTitle is string && data.updateTitle.size() >= 1 && data.updateTitle.size() <= 120 &&
+               data.releaseNotes is string && data.releaseNotes.size() >= 1 && data.releaseNotes.size() <= 2000 &&
+               data.updateType in ['OPTIONAL', 'MANDATORY'] &&
+               data.status in ['DRAFT', 'PUBLISHED', 'ROLLED_BACK'] &&
+               data.apkFileName is string && data.apkFileName.size() >= 1 && data.apkFileName.size() <= 160 &&
+               data.apkSizeBytes is int && data.apkSizeBytes >= 0 && data.apkSizeBytes <= 500000000 &&
+               data.sha256Checksum is string && data.sha256Checksum.size() >= 8 && data.sha256Checksum.size() <= 128 &&
+               data.downloadUrl is string && data.downloadUrl.size() <= 500 &&
+                 (data.downloadUrl == '' || data.downloadUrl.matches('^https://.*') || data.downloadUrl.matches('^local://.*')) &&
+               data.downloadCount is int && data.downloadCount >= 0 && data.downloadCount <= 100000000 &&
+               data.rollbackReason is string && data.rollbackReason.size() <= 300 &&
+               data.rollbackTargetVersion is string && data.rollbackTargetVersion.size() <= 64 &&
+               data.publishedByLabel is string && data.publishedByLabel.size() >= 1 && data.publishedByLabel.size() <= 80 &&
+               data.createdAt is timestamp && data.createdAt <= request.time &&
+               data.updatedAt is timestamp && data.updatedAt <= request.time;
+      }
+
+      allow get: if isSignedIn() && isValidId(releaseId) && (resource.data.status == 'PUBLISHED' || isActiveAdmin());
+      allow list: if isSignedIn() && (resource.data.status == 'PUBLISHED' || isBootstrapMasterAdmin() || resource.data.ownerUid == request.auth.uid);
+
+      allow create: if isSignedIn() &&
+                       isValidId(releaseId) &&
+                       incoming().keys().hasAll([
+                         'ownerUid', 'applicationId', 'versionName', 'versionCode', 'updateTitle',
+                         'releaseNotes', 'updateType', 'status', 'apkFileName', 'apkSizeBytes',
+                         'sha256Checksum', 'downloadUrl', 'downloadCount', 'rollbackReason',
+                         'rollbackTargetVersion', 'publishedByLabel', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'ownerUid', 'applicationId', 'versionName', 'versionCode', 'updateTitle',
+                         'releaseNotes', 'updateType', 'status', 'apkFileName', 'apkSizeBytes',
+                         'sha256Checksum', 'downloadUrl', 'downloadCount', 'rollbackReason',
+                         'rollbackTargetVersion', 'publishedByLabel', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidAppRelease(incoming()) &&
+                       incoming().ownerUid == request.auth.uid &&
+                       incoming().downloadCount == 0 &&
+                       isActiveAdmin();
+
+      allow update: if isSignedIn() &&
+                       isValidId(releaseId) &&
+                       isValidAppRelease(incoming()) &&
+                       incoming().ownerUid == existing().ownerUid &&
+                       incoming().createdAt == existing().createdAt && (
+                         (
+                           isActiveAdmin() &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'versionName', 'versionCode', 'updateTitle', 'releaseNotes',
+                             'updateType', 'status', 'apkFileName', 'apkSizeBytes',
+                             'sha256Checksum', 'downloadUrl', 'rollbackReason',
+                             'rollbackTargetVersion', 'publishedByLabel', 'updatedAt'
+                           ])
+                         ) || (
+                           existing().status == 'PUBLISHED' &&
+                           incoming().downloadCount == existing().downloadCount + 1 &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['downloadCount', 'updatedAt'])
+                         )
+                       );
+
+      allow delete: if isSignedIn() && isValidId(releaseId) && isMasterAdmin() && resource.data.status == 'DRAFT';
+    }
+
+    // 4. /sanamUsers/{sanamUserId}
+    match /sanamUsers/{sanamUserId} {
+      function isValidSanamUserRecord(data) {
+        return data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
+               data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+               data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+               data.email is string && data.email.size() >= 3 && data.email.size() <= 120 &&
+               data.status in ['ACTIVE', 'SUSPENDED', 'BETA'] &&
+               data.appVersionName is string && data.appVersionName.size() >= 1 && data.appVersionName.size() <= 32 &&
+               data.appVersionCode is int && data.appVersionCode >= 1 && data.appVersionCode <= 1000000 &&
+               data.deviceModel is string && data.deviceModel.size() >= 1 && data.deviceModel.size() <= 80 &&
+               data.activeNow is bool &&
+               data.lastActiveAt is timestamp && data.lastActiveAt <= request.time &&
+               data.createdAt is timestamp && data.createdAt <= request.time &&
+               data.updatedAt is timestamp && data.updatedAt <= request.time;
+      }
+
+      allow get: if isSignedIn() && isValidId(sanamUserId) && (
+        resource.data.userId == request.auth.uid ||
+        resource.data.ownerUid == request.auth.uid ||
+        isActiveAdmin()
+      );
+      allow list: if isSignedIn() && (
+        isBootstrapMasterAdmin() ||
+        resource.data.ownerUid == request.auth.uid ||
+        resource.data.userId == request.auth.uid
+      );
+
+      allow create: if isSignedIn() &&
+                       isValidId(sanamUserId) &&
+                       incoming().keys().hasAll([
+                         'ownerUid', 'userId', 'displayName', 'email', 'status',
+                         'appVersionName', 'appVersionCode', 'deviceModel', 'activeNow',
+                         'lastActiveAt', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'ownerUid', 'userId', 'displayName', 'email', 'status',
+                         'appVersionName', 'appVersionCode', 'deviceModel', 'activeNow',
+                         'lastActiveAt', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidSanamUserRecord(incoming()) && (
+                         (isActiveAdmin() && incoming().ownerUid == request.auth.uid) ||
+                         (incoming().userId == request.auth.uid && incoming().status == 'ACTIVE')
+                       );
+
+      allow update: if isSignedIn() &&
+                       isValidId(sanamUserId) &&
+                       isValidSanamUserRecord(incoming()) &&
+                       incoming().ownerUid == existing().ownerUid &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt && (
+                         (
+                           isActiveAdmin() &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'displayName', 'status', 'appVersionName', 'appVersionCode',
+                             'deviceModel', 'activeNow', 'lastActiveAt', 'updatedAt'
+                           ])
+                         ) || (
+                           existing().userId == request.auth.uid &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'appVersionName', 'appVersionCode', 'deviceModel', 'activeNow', 'lastActiveAt', 'updatedAt'
+                           ])
+                         )
+                       );
+
+      allow delete: if isSignedIn() && isValidId(sanamUserId) && isMasterAdmin();
+    }
+
+    // 5. /adminLogs/{logId}
+    match /adminLogs/{logId} {
+      function isValidAdminActivityLog(data) {
+        return data.actorUid is string && data.actorUid.size() >= 1 && data.actorUid.size() <= 128 &&
+               data.actorEmail is string && data.actorEmail.size() >= 3 && data.actorEmail.size() <= 120 &&
+               data.action is string && data.action.size() >= 1 && data.action.size() <= 80 &&
+               data.target is string && data.target.size() >= 1 && data.target.size() <= 120 &&
+               data.details is string && data.details.size() >= 1 && data.details.size() <= 500 &&
+               data.severity in ['INFO', 'WARNING', 'CRITICAL'] &&
+               data.createdAt is timestamp && data.createdAt <= request.time;
+      }
+
+      allow get: if isSignedIn() && isValidId(logId) && (resource.data.actorUid == request.auth.uid || isActiveAdmin());
+      allow list: if isSignedIn() && (isBootstrapMasterAdmin() || resource.data.actorUid == request.auth.uid);
+
+      allow create: if isSignedIn() &&
+                       isValidId(logId) &&
+                       incoming().keys().hasAll(['actorUid', 'actorEmail', 'action', 'target', 'details', 'severity', 'createdAt']) &&
+                       incoming().keys().hasOnly(['actorUid', 'actorEmail', 'action', 'target', 'details', 'severity', 'createdAt']) &&
+                       isValidAdminActivityLog(incoming()) &&
+                       incoming().actorUid == request.auth.uid &&
+                       isActiveAdmin();
+
+      allow update, delete: if false;
+    }
+  }
+}
